@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Ventas PWA Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f4f9;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max_width: 1000px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            border-radius: 12px;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+        }
+        .controls {
+            margin-bottom: 25px;
+            text-align: center;
+            padding: 15px;
+            background-color: #ecf0f1;
+            border-radius: 8px;
+        }
+        label {
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        select {
+            padding: 8px 12px;
+            font-size: 16px;
+            border-radius: 4px;
+            border: 1px solid #bdc3c7;
+            background-color: white;
+            cursor: pointer;
+        }
+        select:hover {
+            border-color: #3498db;
+        }
+        .chart-container {
+            position: relative;
+            height: 500px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📊 Dashboard de Ventas PWA Tracker</h1>
+    
+    <div class="controls">
+        <label for="categoryFilter">Seleccionar Vista:</label>
+        <select id="categoryFilter" onchange="updateChart()">
+            <option value="All">Todos los Productos (Unidades)</option>
+            <option value="Free">Productos Gratuitos (Free)</option>
+            <option value="Pro">Productos Profesionales (Pro)</option>
+            <option value="Subscriptions">Suscripciones</option>
+            <option value="Revenue">Ingresos Totales (USD)</option>
+        </select>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="salesChart"></canvas>
+    </div>
+</div>
+
+<script>
+    // Datos extraídos del CSV
+    const rawData = [
+        {"Month": "Jan", "FocusTime_Free": 0, "TaskFlow_Free": 0, "DeskControl_Free": 0, "HabitPro_Free": 0, "DeepWork_Pro": 20, "WorkAnalytics_Pro": 20, "PlanPro_Subscriptions": 20, "Revenue_USD": 299.8},
+        {"Month": "Feb", "FocusTime_Free": 0, "TaskFlow_Free": 0, "DeskControl_Free": 0, "HabitPro_Free": 0, "DeepWork_Pro": 28, "WorkAnalytics_Pro": 28, "PlanPro_Subscriptions": 28, "Revenue_USD": 419.72},
+        {"Month": "Mar", "FocusTime_Free": 0, "TaskFlow_Free": 0, "DeskControl_Free": 0, "HabitPro_Free": 0, "DeepWork_Pro": 35, "WorkAnalytics_Pro": 35, "PlanPro_Subscriptions": 35, "Revenue_USD": 524.65},
+        {"Month": "Apr", "FocusTime_Free": 0, "TaskFlow_Free": 0, "DeskControl_Free": 0, "HabitPro_Free": 0, "DeepWork_Pro": 45, "WorkAnalytics_Pro": 45, "PlanPro_Subscriptions": 45, "Revenue_USD": 674.55},
+        {"Month": "May", "FocusTime_Free": 0, "TaskFlow_Free": 0, "DeskControl_Free": 0, "HabitPro_Free": 0, "DeepWork_Pro": 55, "WorkAnalytics_Pro": 55, "PlanPro_Subscriptions": 55, "Revenue_USD": 824.45},
+        {"Month": "Jun", "FocusTime_Free": 0, "TaskFlow_Free": 0, "DeskControl_Free": 0, "HabitPro_Free": 0, "DeepWork_Pro": 65, "WorkAnalytics_Pro": 65, "PlanPro_Subscriptions": 65, "Revenue_USD": 974.35},
+        {"Month": "Jul", "FocusTime_Free": 0, "TaskFlow_Free": 0, "DeskControl_Free": 0, "HabitPro_Free": 0, "DeepWork_Pro": 80, "WorkAnalytics_Pro": 80, "PlanPro_Subscriptions": 80, "Revenue_USD": 1199.2},
+        {"Month": "Aug", "FocusTime_Free": 0, "TaskFlow_Free": 0, "DeskControl_Free": 0, "HabitPro_Free": 0, "DeepWork_Pro": 95, "WorkAnalytics_Pro": 95, "PlanPro_Subscriptions": 95, "Revenue_USD": 1424.05},
+        {"Month": "Sep", "FocusTime_Free": 0, "TaskFlow_Free": 0, "DeskControl_Free": 0, "HabitPro_Free": 0, "DeepWork_Pro": 110, "WorkAnalytics_Pro": 110, "PlanPro_Subscriptions": 110, "Revenue_USD": 1648.9},
+        {"Month": "Oct", "FocusTime_Free": 0, "TaskFlow_Free": 0, "DeskControl_Free": 0, "HabitPro_Free": 0, "DeepWork_Pro": 130, "WorkAnalytics_Pro": 130, "PlanPro_Subscriptions": 130, "Revenue_USD": 1948.7},
+        {"Month": "Nov", "FocusTime_Free": 0, "TaskFlow_Free": 0, "DeskControl_Free": 0, "HabitPro_Free": 0, "DeepWork_Pro": 150, "WorkAnalytics_Pro": 150, "PlanPro_Subscriptions": 150, "Revenue_USD": 2248.5},
+        {"Month": "Dec", "FocusTime_Free": 0, "TaskFlow_Free": 0, "DeskControl_Free": 0, "HabitPro_Free": 0, "DeepWork_Pro": 180, "WorkAnalytics_Pro": 180, "PlanPro_Subscriptions": 180, "Revenue_USD": 2698.2}
+    ];
+
+    // Configuración de categorías
+    const categories = {
+        "Free": ['FocusTime_Free', 'TaskFlow_Free', 'DeskControl_Free', 'HabitPro_Free'],
+        "Pro": ['DeepWork_Pro', 'WorkAnalytics_Pro'],
+        "Subscriptions": ['PlanPro_Subscriptions'],
+        "Revenue": ['Revenue_USD']
+    };
+
+    // Colores para cada serie
+    const colors = {
+        'FocusTime_Free': '#FF6384', // Rojo claro
+        'TaskFlow_Free': '#36A2EB',  // Azul
+        'DeskControl_Free': '#FFCE56', // Amarillo
+        'HabitPro_Free': '#4BC0C0',  // Turquesa
+        'DeepWork_Pro': '#9966FF',   // Violeta
+        'WorkAnalytics_Pro': '#FF9F40', // Naranja
+        'PlanPro_Subscriptions': '#7f8c8d', // Gris
+        'Revenue_USD': '#27ae60'     // Verde Esmeralda
+    };
+
+    let chartInstance = null;
+
+    function getDatasets(category) {
+        let selectedKeys = [];
+        
+        if (category === 'All') {
+            // Mostramos todos los productos (excluyendo Ingresos para no romper la escala)
+            selectedKeys = [...categories.Free, ...categories.Pro, ...categories.Subscriptions];
+        } else {
+            selectedKeys = categories[category];
+        }
+
+        return selectedKeys.map(key => ({
+            label: key.replace('_', ' '), // Formato de etiqueta más limpio
+            data: rawData.map(item => item[key]),
+            borderColor: colors[key] || '#333',
+            backgroundColor: (colors[key] || '#333') + '33', // Color con transparencia para el fondo
+            borderWidth: 2,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            tension: 0.3, // Curvatura de la línea
+            fill: category === 'Revenue' // Rellenar solo si es gráfico de ingresos
+        }));
+    }
+
+    function initChart() {
+        const ctx = document.getElementById('salesChart').getContext('2d');
+        
+        // Inicializar con la vista "All"
+        const initialDatasets = getDatasets('All');
+
+        chartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: rawData.map(d => d.Month),
+                datasets: initialDatasets
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            usePointStyle: true,
+                            padding: 20
+                        }
+                    },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false,
+                        backgroundColor: 'rgba(0,0,0,0.8)',
+                        titleFont: { size: 14 },
+                        bodyFont: { size: 13 },
+                        padding: 10,
+                        cornerRadius: 4
+                    }
+                },
+                interaction: {
+                    mode: 'nearest',
+                    axis: 'x',
+                    intersect: false
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: '#f0f0f0'
+                        },
+                        title: {
+                            display: true,
+                            text: 'Unidades',
+                            font: { weight: 'bold' }
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function updateChart() {
+        const category = document.getElementById('categoryFilter').value;
+        const newDatasets = getDatasets(category);
+        
+        chartInstance.data.datasets = newDatasets;
+        
+        // Actualizar título del eje Y según el contexto
+        if(category === 'Revenue') {
+             chartInstance.options.scales.y.title.text = 'Ingresos (USD)';
+             chartInstance.options.plugins.tooltip.callbacks = {
+                label: function(context) {
+                    let label = context.dataset.label || '';
+                    if (label) {
+                        label += ': ';
+                    }
+                    if (context.parsed.y !== null) {
+                        label += new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(context.parsed.y);
+                    }
+                    return label;
+                }
+             };
+        } else {
+             chartInstance.options.scales.y.title.text = 'Unidades';
+             chartInstance.options.plugins.tooltip.callbacks = {}; // Resetear tooltip
+        }
+        
+        chartInstance.update();
+    }
+
+    // Iniciar gráfico al cargar la página
+    window.onload = initChart;
+
+</script>
+
+</body>
+</html>
